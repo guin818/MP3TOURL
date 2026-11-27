@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>MP3 → 링크 + QR</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root { --bg:#f6f3ee; --card:#fff; --ink:#2b2722; --sub:#8a8178; --main:#c8744f; --main2:#a95d3c; --line:#e8e1d8; }
+  * { box-sizing:border-box; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; overflow-x:hidden; font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic",sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:480px; margin:0 auto; padding:32px 18px 60px; }
+  h1 { font-size:26px; margin:0 0 6px; letter-spacing:-0.5px; }
+  .lead { color:var(--sub); margin:0 0 24px; font-size:15px; }
+  .card { background:var(--card); border-radius:20px; padding:22px; box-shadow:0 2px 14px rgba(60,40,20,.06); margin-bottom:16px; }
+  .drop { display:block; width:100%; border:2px dashed var(--line); border-radius:16px; padding:34px 16px; text-align:center; cursor:pointer; transition:.2s; }
+  .drop.over { border-color:var(--main); background:#fbf3ee; }
+  .drop .icon { font-size:40px; }
+  .drop b { display:block; margin:8px 0 4px; font-size:17px; }
+  .drop small { color:var(--sub); }
+  .bar { height:8px; background:var(--line); border-radius:8px; overflow:hidden; margin-top:16px; display:none; }
+  .bar i { display:block; height:100%; width:0; background:var(--main); transition:width .2s; }
+  .msg { margin-top:12px; font-size:14px; color:var(--sub); min-height:1em; }
+  .msg.err { color:#c0392b; }
+  .msg:empty { display:none; }
+  #result { display:none; text-align:center; }
+  #result .name { font-weight:700; word-break:break-all; margin-bottom:14px; }
+  #qr { display:inline-block; max-width:100%; padding:12px; background:#fff; border:1px solid var(--line); border-radius:14px; }
+  #qr img, #qr canvas { max-width:100%; height:auto; }
+  #qr img { display:block; }
+  .link { margin:16px 0 12px; padding:12px; background:var(--bg); border-radius:12px; font-size:14px; word-break:break-all; overflow-wrap:anywhere; }
+  .btns { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; }
+  button, .btn { border:0; border-radius:12px; padding:13px 10px; font-size:15px; font-weight:600; cursor:pointer; background:var(--main); color:#fff; text-decoration:none; text-align:center; font-family:inherit; }
+  button:active, .btn:active { background:var(--main2); }
+  .ghost { background:#efe8df; color:var(--ink); }
+  .full { grid-column:1/-1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎵 MP3 → 링크 + QR</h1>
+  <p class="lead">MP3를 올리면 바로 들을 수 있는 링크와 QR코드가 만들어져요.</p>
+
+  <div class="card">
+    <label class="drop" id="drop">
+      <div class="icon">⬆️</div>
+      <b>MP3 파일 선택</b>
+      <small>또는 여기로 끌어다 놓기 · 최대 20MB</small>
+      <input type="file" id="file" accept=".mp3,audio/mpeg" hidden>
+    </label>
+    <div class="bar" id="bar"><i></i></div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div class="card" id="result">
+    <div class="name" id="rname"></div>
+    <div id="qr"></div>
+    <div class="link" id="rlink"></div>
+    <div class="btns">
+      <button id="copy">링크 복사</button>
+      <button class="ghost" id="saveqr">QR 저장</button>
+      <a class="btn ghost full" id="open" target="_blank">열어서 들어보기</a>
+    </div>
+  </div>
+</div>
+
+<script>
+// ▼ Cloudflare Worker 주소 (Worker 이름을 다르게 만들었다면 여기만 바꾸세요)
+const WORKER_URL = "https://mp3tourl.gim135587.workers.dev";
+// ▼ 공유 링크 앞부분 → mp3tourl.ggm.kr/AbCd12
+const PLAY_BASE = "https://mp3tourl.ggm.kr/";
+
+const $ = (id) => document.getElementById(id);
+const drop = $("drop"), fileInput = $("file"), bar = $("bar"), msg = $("msg");
+let qr = null, currentLink = "";
+
+fileInput.addEventListener("change", () => fileInput.files[0] && send(fileInput.files[0]));
+["dragenter","dragover"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", ev => { const f = ev.dataTransfer.files[0]; if (f) send(f); });
+
+function say(t, err) { msg.textContent = t; msg.className = "msg" + (err ? " err" : ""); }
+
+function send(file) {
+  if (!/\.mp3$/i.test(file.name) && file.type !== "audio/mpeg") return say("MP3 파일만 올릴 수 있어요", true);
+  if (file.size > 20 * 1024 * 1024) return say("20MB 이하 파일만 올릴 수 있어요", true);
+
+  $("result").style.display = "none";
+  bar.style.display = "block"; bar.firstElementChild.style.width = "0";
+  say("올리는 중… 0%");
+
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", WORKER_URL + "/upload");
+  xhr.setRequestHeader("Content-Type", "audio/mpeg");
+  xhr.setRequestHeader("X-Filename", encodeURIComponent(file.name));
+  xhr.upload.onprogress = (e) => {
+    if (!e.lengthComputable) return;
+    const p = Math.round(e.loaded / e.total * 100);
+    bar.firstElementChild.style.width = p + "%";
+    say(p < 100 ? `올리는 중… ${p}%` : "저장하는 중… 잠시만요");
+  };
+  xhr.onload = () => {
+    let data = {};
+    try { data = JSON.parse(xhr.responseText); } catch {}
+    if (xhr.status !== 200 || !data.id) { bar.style.display = "none"; return say(data.error || "업로드에 실패했어요", true); }
+    bar.style.display = "none"; say("");
+    showResult(data.id, data.name);
+    fileInput.value = "";
+  };
+  xhr.onerror = () => { bar.style.display = "none"; say("서버에 연결할 수 없어요. Worker 주소를 확인해 주세요.", true); };
+  xhr.send(file);
+}
+
+function playLink(id) { return PLAY_BASE + id; }
+
+function showResult(id, name) {
+  currentLink = playLink(id);
+  $("rname").textContent = name;
+  $("rlink").textContent = currentLink;
+  $("open").href = currentLink;
+  $("qr").innerHTML = "";
+  qr = new QRCode($("qr"), { text: currentLink, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+  $("saveqr").dataset.name = name.replace(/\.mp3$/i, "");
+  $("result").style.display = "block";
+  $("result").scrollIntoView({ behavior: "smooth" });
+}
+
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText(currentLink); }
+  catch { const t = document.createElement("textarea"); t.value = currentLink; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+  $("copy").textContent = "복사됐어요 ✓";
+  setTimeout(() => $("copy").textContent = "링크 복사", 1500);
+};
+
+$("saveqr").onclick = () => {
+  const c = $("qr").querySelector("canvas");
+  if (!c) return;
+  // 여백 있는 흰 배경 QR 이미지로 저장
+  const pad = 24, out = document.createElement("canvas");
+  out.width = c.width + pad * 2; out.height = c.height + pad * 2;
+  const ctx = out.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(c, pad, pad);
+  const a = document.createElement("a");
+  a.href = out.toDataURL("image/png");
+  a.download = "QR_" + ($("saveqr").dataset.name || "mp3") + ".png";
+  a.click();
+};
+
+</script>
+</body>
+</html>
