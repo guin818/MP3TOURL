@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ee">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>MP3 링크</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root { --bg:#f6f3ee; --card:#fff; --ink:#2b2722; --sub:#8a8178; --main:#c8744f; --main2:#a95d3c; --line:#e8e1d8; --soft:#efe8df; --disc:#2a2522; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; overflow:hidden; overscroll-behavior:none; }
+  html { -webkit-text-size-adjust:100%; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic",sans-serif; background:var(--bg); color:var(--ink);
+    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:manipulation; }
+  img, canvas, svg { -webkit-user-drag:none; }
+  button { font-family:inherit; }
+  .hide { display:none !important; }
+
+  /* 앱 틀: 화면 전체를 위·가운데·아래로 나눔 */
+  .app { height:100vh; height:100dvh; max-width:480px; margin:0 auto; display:flex; flex-direction:column;
+    padding:max(14px, env(safe-area-inset-top)) 20px max(16px, env(safe-area-inset-bottom)); }
+  .top { display:flex; align-items:center; gap:8px; height:40px; flex-shrink:0; }
+  .top svg { width:28px; height:28px; }
+  .top b { font-size:17px; letter-spacing:-.3px; }
+  .view { flex:1; min-height:0; display:flex; flex-direction:column; }
+
+  /* ── 업로드 화면 ── */
+  h1 { font-size:clamp(22px, 6.4vw, 27px); line-height:1.32; letter-spacing:-.6px; margin:clamp(10px, 2.4dvh, 22px) 0 clamp(14px, 2.6dvh, 22px); word-break:keep-all; }
+  h1 em { font-style:normal; color:var(--main); }
+  .drop { flex:1; min-height:120px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(8px, 1.6dvh, 14px);
+    background:var(--card); border-radius:24px; border:2px dashed transparent; cursor:pointer; transition:.2s; box-shadow:0 2px 14px rgba(60,40,20,.05); }
+  .drop.over { border-color:var(--main); background:#fbf3ee; }
+  .drop:active { transform:scale(.99); }
+  .disc { width:clamp(72px, 15dvh, 130px); aspect-ratio:1; border-radius:50%; position:relative;
+    background:repeating-radial-gradient(circle, #2a2522 0 2px, #342e2a 2px 4px); box-shadow:0 8px 20px rgba(40,25,15,.22); }
+  .disc::after { content:""; position:absolute; inset:32%; border-radius:50%; background:radial-gradient(circle, var(--card) 0 12%, var(--main) 13%); }
+  .plus { position:absolute; right:-4px; bottom:-4px; width:34%; aspect-ratio:1; border-radius:50%; background:var(--main); border:3px solid var(--card);
+    display:flex; align-items:center; justify-content:center; z-index:1; }
+  .plus svg { width:55%; height:55%; }
+  .drop b { font-size:17px; }
+  .drop small { color:var(--sub); font-size:13px; }
+
+  .bottom { flex-shrink:0; padding-top:clamp(12px, 2.2dvh, 18px); }
+  #uploadView .bottom { padding-bottom:4px; }
+  .bar { height:6px; background:var(--line); border-radius:6px; overflow:hidden; margin-bottom:8px; }
+  .bar i { display:block; height:100%; width:0; background:var(--main); transition:width .2s; }
+  .msg { font-size:14px; color:var(--sub); margin-bottom:10px; text-align:center; }
+  .msg.err { color:#c0392b; }
+  .msg:empty { display:none; }
+  .flabel { font-size:13px; font-weight:700; margin:0 2px 6px; }
+  .flabel span { color:var(--sub); font-weight:500; margin-left:4px; }
+  .code { display:flex; align-items:center; height:50px; border:1.5px solid var(--line); border-radius:14px; background:var(--card); overflow:hidden; transition:border-color .2s; }
+  .code:focus-within { border-color:var(--main); }
+  .code span { padding-left:14px; color:var(--sub); font-size:15px; white-space:nowrap; flex-shrink:0; }
+  .code input { flex:1; min-width:0; height:100%; border:0; background:none; outline:none; padding:0 14px 0 1px; font-size:16px; font-family:inherit; color:var(--ink);
+    -webkit-user-select:text; user-select:text; }
+  .code input::placeholder { color:#c6bcb1; }
+  .codehint { font-size:12px; color:var(--sub); margin:6px 2px 0; }
+  .codehint.err { color:#c0392b; }
+  .codehint:empty { display:none; }
+
+  .primary { display:block; width:100%; height:56px; margin-top:clamp(12px, 2dvh, 16px); border:0; border-radius:16px; background:var(--main); color:#fff; font-size:17px; font-weight:700; cursor:pointer; text-align:center; line-height:56px; text-decoration:none; }
+  .primary:active { background:var(--main2); }
+  .primary:disabled { opacity:.55; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
+  .second { height:50px; border:0; border-radius:14px; background:var(--soft); color:var(--ink); font-size:15px; font-weight:700; cursor:pointer; text-decoration:none; display:flex; align-items:center; justify-content:center; gap:6px; }
+  .second svg { width:17px; height:17px; }
+  .second:active { background:var(--line); }
+  .textbtn { display:block; margin:clamp(6px, 1.4dvh, 12px) auto 0; border:0; background:none; color:var(--sub); font-size:14px; font-weight:600; padding:8px 12px; cursor:pointer; }
+
+  /* ── 결과 화면 ── */
+  .done { display:flex; align-items:center; gap:8px; margin:clamp(10px, 2.4dvh, 22px) 0 4px; font-size:clamp(21px, 6vw, 25px); font-weight:800; letter-spacing:-.5px; }
+  .done i { width:28px; height:28px; border-radius:50%; background:var(--main); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .done i svg { width:16px; height:16px; }
+  .rname { color:var(--sub); font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .qrarea { flex:1; min-height:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(10px, 2dvh, 16px); padding:clamp(10px, 2dvh, 18px) 0; }
+  #qr { flex-shrink:0; padding:clamp(10px, 1.8dvh, 16px); background:#fff; border-radius:22px; box-shadow:0 4px 20px rgba(60,40,20,.08); }
+  #qr img, #qr canvas { display:block; width:min(230px, 62vw, 27dvh); height:auto; pointer-events:none; }
+  .link { flex-shrink:0; line-height:1.4; max-width:100%; padding:9px 14px; background:var(--soft); border-radius:999px; font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#2a2522"/><circle cx="32" cy="32" r="20" fill="none" stroke="#3d3632" stroke-width="2"/><circle cx="32" cy="32" r="11" fill="#c8744f"/><circle cx="32" cy="32" r="2.8" fill="#f6f3ee"/></svg>
+    <b>MP3 링크</b>
+  </header>
+
+  <!-- 업로드 화면 -->
+  <section class="view" id="uploadView">
+    <h1>MP3를 올리면<br><em>링크와 QR</em>이 바로 나와요</h1>
+
+    <label class="drop" id="drop">
+      <div class="disc"><div class="plus"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></div></div>
+      <b id="droptext">여기를 눌러 MP3 선택</b>
+      <small>최대 20MB</small>
+      <input type="file" id="file" accept=".mp3,audio/mpeg" hidden>
+    </label>
+
+    <div class="bottom">
+      <div class="bar hide" id="bar"><i></i></div>
+      <div class="msg" id="msg"></div>
+      <div class="flabel">링크 주소<span>선택</span></div>
+      <label class="code">
+        <span>mp3tourl.ggm.kr/</span>
+        <input id="code" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="30" placeholder="my-song">
+      </label>
+      <div class="codehint" id="codehint"></div>
+    </div>
+  </section>
+
+  <!-- 결과 화면 -->
+  <section class="view hide" id="resultView">
+    <div class="done"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>링크가 만들어졌어요</div>
+    <div class="rname" id="rname"></div>
+
+    <div class="qrarea">
+      <div id="qr"></div>
+      <div class="link" id="rlink"></div>
+    </div>
+
+    <div class="bottom">
+      <button class="primary" id="copy">링크 복사</button>
+      <div class="row">
+        <button class="second" id="saveqr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>QR 저장</button>
+        <a class="second" id="open" target="_blank"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>들어보기</a>
+      </div>
+      <button class="textbtn" id="again">＋ 다른 파일 올리기</button>
+    </div>
+  </section>
+</div>
+
+<script>
+// ▼ Cloudflare Worker 주소 (Worker 이름을 다르게 만들었다면 여기만 바꾸세요)
+const WORKER_URL = "https://mp3tourl.gim135587.workers.dev";
+// ▼ 공유 링크 앞부분 → mp3tourl.ggm.kr/AbCd12
+const PLAY_BASE = "https://mp3tourl.ggm.kr/";
+
+const $ = (id) => document.getElementById(id);
+const drop = $("drop"), fileInput = $("file"), bar = $("bar"), msg = $("msg");
+let currentLink = "", busy = false;
+
+fileInput.addEventListener("change", () => fileInput.files[0] && send(fileInput.files[0]));
+["dragenter","dragover"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", ev => { const f = ev.dataTransfer.files[0]; if (f && !busy) send(f); });
+drop.addEventListener("click", ev => { if (busy) ev.preventDefault(); });
+
+function say(t, err) { msg.textContent = t; msg.className = "msg" + (err ? " err" : ""); }
+function setBusy(b) { busy = b; drop.style.opacity = b ? .6 : 1; $("droptext").textContent = b ? "올리는 중…" : "여기를 눌러 MP3 선택"; }
+
+const codeInput = $("code"), codeHint = $("codehint");
+const HINT = "";
+function hint(t, err) { codeHint.textContent = t || HINT; codeHint.className = "codehint" + (err ? " err" : ""); }
+codeInput.addEventListener("input", () => {
+  const v = codeInput.value.replace(/[^A-Za-z0-9_-]/g, "");
+  if (v !== codeInput.value) { codeInput.value = v; hint("영문, 숫자, - _ 만 쓸 수 있어요", true); } else hint();
+});
+codeInput.addEventListener("keydown", e => { if (e.key === "Enter") codeInput.blur(); });
+
+async function send(file) {
+  const code = codeInput.value.trim();
+  if (code) {
+    if (!/^[A-Za-z0-9_-]{2,30}$/.test(code)) { fileInput.value = ""; return hint("주소는 2~30자로 정해 주세요", true); }
+    setBusy(true); say("주소 확인 중…");
+    try {
+      const c = await (await fetch(WORKER_URL + "/check/" + encodeURIComponent(code))).json();
+      if (!c.ok) { setBusy(false); say(""); fileInput.value = ""; return hint(c.error, true); }
+    } catch { setBusy(false); fileInput.value = ""; return say("서버에 연결할 수 없어요", true); }
+  }
+  if (!/\.mp3$/i.test(file.name) && file.type !== "audio/mpeg") { setBusy(false); fileInput.value = ""; return say("MP3 파일만 올릴 수 있어요", true); }
+  if (file.size > 20 * 1024 * 1024) { setBusy(false); fileInput.value = ""; return say("20MB 이하 파일만 올릴 수 있어요", true); }
+
+  setBusy(true);
+  bar.classList.remove("hide"); bar.firstElementChild.style.width = "0";
+  say("올리는 중… 0%");
+  const end = () => { setBusy(false); bar.classList.add("hide"); fileInput.value = ""; };
+
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", WORKER_URL + "/upload");
+  xhr.setRequestHeader("Content-Type", "audio/mpeg");
+  xhr.setRequestHeader("X-Filename", encodeURIComponent(file.name));
+  if (code) xhr.setRequestHeader("X-Code", code);
+  xhr.upload.onprogress = (e) => {
+    if (!e.lengthComputable) return;
+    const p = Math.round(e.loaded / e.total * 100);
+    bar.firstElementChild.style.width = p + "%";
+    say(p < 100 ? `올리는 중… ${p}%` : "저장하는 중… 잠시만요");
+  };
+  xhr.onload = () => {
+    let data = {};
+    try { data = JSON.parse(xhr.responseText); } catch {}
+    end();
+    if (xhr.status === 409) { say(""); return hint(data.error, true); }
+    if (xhr.status !== 200 || !data.id) return say(data.error || "업로드에 실패했어요", true);
+    say(""); codeInput.value = ""; hint();
+    showResult(data.id, data.name);
+  };
+  xhr.onerror = () => { end(); say("서버에 연결할 수 없어요", true); };
+  xhr.send(file);
+}
+
+function showResult(id, name) {
+  currentLink = PLAY_BASE + id;
+  $("rname").textContent = name;
+  $("rlink").textContent = currentLink.replace(/^https?:\/\//, "");
+  $("open").href = currentLink;
+  $("qr").innerHTML = "";
+  new QRCode($("qr"), { text: currentLink, width: 460, height: 460, correctLevel: QRCode.CorrectLevel.M });
+  $("saveqr").dataset.name = name.replace(/\.mp3$/i, "");
+  $("uploadView").classList.add("hide");
+  $("resultView").classList.remove("hide");
+}
+
+$("again").onclick = () => {
+  $("resultView").classList.add("hide");
+  $("uploadView").classList.remove("hide");
+};
+
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText(currentLink); }
+  catch { const t = document.createElement("textarea"); t.value = currentLink; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+  $("copy").textContent = "복사됐어요 ✓";
+  setTimeout(() => $("copy").textContent = "링크 복사", 1500);
+};
+
+$("saveqr").onclick = () => {
+  const c = $("qr").querySelector("canvas");
+  if (!c) return;
+  // 여백 있는 흰 배경 QR 이미지로 저장
+  const pad = 48, out = document.createElement("canvas");
+  out.width = c.width + pad * 2; out.height = c.height + pad * 2;
+  const ctx = out.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(c, pad, pad);
+  const a = document.createElement("a");
+  a.href = out.toDataURL("image/png");
+  a.download = "QR_" + ($("saveqr").dataset.name || "mp3") + ".png";
+  a.click();
+};
+</script>
+</body>
+</html>
