@@ -46,7 +46,10 @@
   .drop small { color:var(--sub); font-size:13px; }
 
   .bottom { flex-shrink:0; padding-top:clamp(12px, 2.2dvh, 18px); }
-  #uploadView .bottom { padding-bottom:4px; }
+  #uploadView .bottom { padding-top:0; }
+  #uploadView .bottom .bar { margin:12px 0 0; }
+  #uploadView .bottom .msg { margin:10px 0 0; }
+  .field { flex-shrink:0; margin-top:clamp(8px, 1.8dvh, 16px); }
   .bar { height:6px; background:var(--line); border-radius:6px; overflow:hidden; margin-bottom:8px; }
   .bar i { display:block; height:100%; width:0; background:var(--main); transition:width .2s; }
   .msg { font-size:14px; color:var(--sub); margin-bottom:10px; text-align:center; }
@@ -93,6 +96,14 @@
 
   <!-- 업로드 화면 -->
   <section class="view" id="uploadView">
+    <div class="field">
+        <div class="flabel">링크 주소<span>선택</span></div>
+        <label class="code">
+          <span>mp3tourl.ggm.kr/</span>
+          <input id="code" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="30" placeholder="my-song">
+        </label>
+        <div class="codehint" id="codehint"></div>
+    </div>
     <h1>MP3를 올리면<br><em>링크와 QR</em>이 바로 나와요</h1>
 
     <label class="drop" id="drop">
@@ -105,12 +116,6 @@
     <div class="bottom">
       <div class="bar hide" id="bar"><i></i></div>
       <div class="msg" id="msg"></div>
-      <div class="flabel">링크 주소<span>선택</span></div>
-      <label class="code">
-        <span>mp3tourl.ggm.kr/</span>
-        <input id="code" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="30" placeholder="my-song">
-      </label>
-      <div class="codehint" id="codehint"></div>
     </div>
   </section>
 
