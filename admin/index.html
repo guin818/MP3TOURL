@@ -29,7 +29,7 @@
 
   /* 로그인 */
   .login { flex:1; display:flex; flex-direction:column; justify-content:center; padding-bottom:10dvh; }
-  .login h1 { font-size:24px; margin:0 0 6px; letter-spacing:-.5px; }
+  .login h1 { font-size:24px; margin:0 0 18px; letter-spacing:-.5px; }
   .login p { color:var(--sub); margin:0 0 20px; font-size:14px; }
   .input { width:100%; height:54px; border:1.5px solid var(--line); border-radius:14px; background:var(--card); padding:0 16px; font-size:16px; font-family:inherit; color:var(--ink); outline:none;
     -webkit-user-select:text; user-select:text; }
@@ -45,6 +45,36 @@
   .stat small { display:block; color:var(--sub); font-size:12px; font-weight:600; }
   .stat b { font-size:22px; letter-spacing:-.5px; }
   .search { height:46px; font-size:15px; flex-shrink:0; margin-bottom:10px; }
+
+  /* DB 칸 */
+  .dbbox { flex-shrink:0; background:var(--card); border-radius:16px; margin-bottom:10px; }
+  .dbbox summary { list-style:none; display:flex; align-items:center; gap:8px; padding:13px 14px; cursor:pointer; font-size:14px; font-weight:700; }
+  .dbbox summary::-webkit-details-marker { display:none; }
+  .dbbox summary .sum { color:var(--sub); font-weight:600; margin-left:auto; font-size:13px; }
+  .dbbox summary .arr { color:var(--sub); transition:transform .2s; }
+  .dbbox[open] summary .arr { transform:rotate(180deg); }
+  .dbin { max-height:46dvh; overflow-y:auto; overscroll-behavior:contain; padding:0 14px 14px; }
+  .db { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line); }
+  .db .n { width:26px; height:26px; border-radius:8px; background:var(--soft); font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .db .dinfo { flex:1; min-width:0; }
+  .db .durl { font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .db .dmeta { font-size:12px; color:var(--sub); margin-top:3px; display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+  .badge { font-size:11px; font-weight:800; border-radius:6px; padding:2px 6px; }
+  .b-ok { background:#e5f3e8; color:#2f7a45; }
+  .b-err { background:#fbe3df; color:var(--red); }
+  .b-save { background:var(--main); color:#fff; }
+  .db .derr { font-size:12px; color:var(--red); margin-top:3px; overflow-wrap:anywhere; }
+  .cut { height:32px; padding:0 10px; border:0; border-radius:10px; background:var(--soft); color:var(--ink); font-size:12px; font-weight:700; cursor:pointer; flex-shrink:0; }
+  .cut.armed { background:var(--red); color:#fff; }
+  .addf { border-top:1px solid var(--line); padding-top:12px; }
+  .addf b { display:block; font-size:13px; margin-bottom:8px; }
+  .addf .input { height:46px; font-size:15px; margin-bottom:8px; }
+  .addf .primary { height:46px; margin-top:0; font-size:15px; }
+  .addmsg { font-size:13px; margin-top:8px; color:var(--sub); }
+  .addmsg.err { color:var(--red); }
+  .addmsg:empty { display:none; }
+  .nokv { font-size:13px; color:var(--sub); line-height:1.5; }
+  .dbtag { font-size:11px; font-weight:800; color:var(--sub); background:var(--soft); border-radius:5px; padding:1px 5px; margin-left:4px; }
   .list { flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; margin:0 -18px; padding:0 18px 8px; }
   .item { background:var(--card); border-radius:16px; padding:12px 12px 12px 14px; margin-bottom:8px; display:flex; align-items:center; gap:10px; transition:opacity .25s, transform .25s; }
   .item.gone { opacity:0; transform:translateX(30px); }
@@ -73,7 +103,6 @@
   <!-- 로그인 -->
   <section class="login" id="loginView">
     <h1>관리자 로그인</h1>
-    <p>Worker에 넣은 ADMIN_KEY 비밀번호를 입력하세요.</p>
     <input class="input" id="pw" type="password" placeholder="비밀번호" autocomplete="off">
     <button class="primary" id="go">들어가기</button>
     <div class="err" id="loginErr"></div>
@@ -85,6 +114,20 @@
       <div class="stat"><small>링크 수</small><b id="cnt">0</b></div>
       <div class="stat"><small>전체 용량</small><b id="tot">0MB</b></div>
     </div>
+    <details class="dbbox" id="dbBox">
+      <summary>🗄️ 연결된 DB <span class="sum" id="dbSum"></span><span class="arr">▾</span></summary>
+      <div class="dbin">
+        <div id="dbList"></div>
+        <div class="addf" id="addForm">
+          <b>＋ 새 DB 연결하기</b>
+          <input class="input" id="dbUrl" type="text" placeholder="libsql://...turso.io" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <input class="input" id="dbToken" type="password" placeholder="토큰" autocomplete="off">
+          <button class="primary" id="dbAdd">연결하기</button>
+          <div class="addmsg" id="addMsg"></div>
+        </div>
+        <div class="addf nokv hide" id="noKv">새 DB를 추가하려면 Worker에 KV 바인딩 <b style="display:inline">CONFIG</b>를 연결해 주세요.</div>
+      </div>
+    </details>
     <input class="input search" id="q" type="search" placeholder="파일 이름이나 주소로 찾기">
     <div class="list" id="list"></div>
   </section>
@@ -97,7 +140,7 @@ const WORKER_URL = "https://mp3tourl.gim135587.workers.dev";
 const PLAY_BASE = "https://mp3tourl.ggm.kr/";
 
 const $ = (id) => document.getElementById(id);
-let KEY = "", files = [];
+let KEY = "", files = [], DB = { dbs: [], saveTo: -1, kv: false };
 
 function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 1800); }
 function fmtSize(b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + "MB" : Math.max(1, Math.round(b / 1024)) + "KB"; }
@@ -116,6 +159,7 @@ async function login(key) {
   try {
     const data = await api("/admin/list");
     files = data.files;
+    DB = data;
     $("loginView").classList.add("hide");
     $("mainView").classList.remove("hide");
     $("logout").classList.remove("hide");
@@ -129,13 +173,74 @@ async function login(key) {
 $("go").onclick = () => { const v = $("pw").value.trim(); if (v) login(v); };
 $("pw").addEventListener("keydown", (e) => { if (e.key === "Enter") $("go").click(); });
 $("logout").onclick = () => {
-  KEY = ""; files = [];
+  KEY = ""; files = []; DB = { dbs: [], saveTo: -1, kv: false }; $("dbBox").open = false;
   $("mainView").classList.add("hide"); $("logout").classList.add("hide");
   $("loginView").classList.remove("hide"); $("pw").value = ""; $("loginErr").textContent = "";
 };
 $("q").addEventListener("input", render);
 
+async function reload() {
+  const data = await api("/admin/list");
+  files = data.files; DB = data;
+  render();
+}
+
+function shortUrl(u) { return u.replace(/^https?:\/\//, "").split(".")[0]; }
+
+function renderDbs() {
+  const bad = DB.dbs.filter(d => d.status !== "ok").length;
+  $("dbSum").textContent = DB.dbs.length + "개 · " + (bad ? "⚠️ " + bad + "개 문제" : "모두 정상");
+  if (DB.saveTo < 0) $("dbBox").open = true;   // 저장할 DB가 없으면 자동으로 펼치기
+  const box = $("dbList");
+  box.innerHTML = "";
+  for (const d of DB.dbs) {
+    const row = document.createElement("div");
+    row.className = "db";
+    row.innerHTML = `<div class="n"></div><div class="dinfo"><div class="durl"></div><div class="dmeta"></div><div class="derr"></div></div>`;
+    row.querySelector(".n").textContent = d.index + 1;
+    row.querySelector(".durl").textContent = shortUrl(d.url);
+    const meta = row.querySelector(".dmeta");
+    meta.innerHTML = d.status === "ok" ? `<span class="badge b-ok">정상</span>` : `<span class="badge b-err">오류</span>`;
+    if (d.index === DB.saveTo) meta.innerHTML += `<span class="badge b-save">새 파일 저장 중</span>`;
+    meta.append(` ${d.count}개 · ${d.size ? fmtSize(d.size) : "0MB"}`);
+    row.querySelector(".derr").textContent = d.status === "ok" ? "" : d.error;
+    if (!d.main) {
+      const cut = document.createElement("button");
+      cut.className = "cut"; cut.textContent = "연결 끊기";
+      cut.onclick = async () => {
+        if (!cut.classList.contains("armed")) {
+          cut.classList.add("armed"); cut.textContent = "끊을까요?";
+          setTimeout(() => { cut.classList.remove("armed"); cut.textContent = "연결 끊기"; }, 3000);
+          return;
+        }
+        cut.disabled = true; cut.textContent = "…";
+        try { await api("/admin/db/remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ index: d.index }) }); await reload(); toast("연결을 끊었어요"); }
+        catch (e) { toast(e.message); cut.disabled = false; cut.classList.remove("armed"); cut.textContent = "연결 끊기"; }
+      };
+      row.appendChild(cut);
+    }
+    box.appendChild(row);
+  }
+  $("addForm").classList.toggle("hide", !DB.kv);
+  $("noKv").classList.toggle("hide", !!DB.kv);
+}
+
+$("dbAdd").onclick = async () => {
+  const url = $("dbUrl").value.trim(), token = $("dbToken").value.trim();
+  const m = $("addMsg");
+  if (!url || !token) { m.className = "addmsg err"; m.textContent = "주소와 토큰을 둘 다 넣어 주세요"; return; }
+  $("dbAdd").disabled = true; m.className = "addmsg"; m.textContent = "연결 확인 중…";
+  try {
+    await api("/admin/db/add", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, token }) });
+    $("dbUrl").value = ""; $("dbToken").value = ""; m.textContent = "";
+    await reload();
+    toast("✅ 새 DB를 연결했어요");
+  } catch (e) { m.className = "addmsg err"; m.textContent = e.message; }
+  $("dbAdd").disabled = false;
+};
+
 function render() {
+  renderDbs();
   $("cnt").textContent = files.length;
   const total = files.reduce((s, f) => s + f.size, 0);
   $("tot").textContent = total ? fmtSize(total) : "0MB";
@@ -160,6 +265,7 @@ function render() {
     item.querySelector(".name").textContent = f.name.replace(/\.mp3$/i, "");
     item.querySelector(".link").textContent = (PLAY_BASE + f.id).replace(/^https?:\/\//, "");
     item.querySelector(".meta").textContent = fmtSize(f.size) + " · " + fmtDate(f.created_at);
+    if (DB.dbs.length > 1) { const t = document.createElement("span"); t.className = "dbtag"; t.textContent = "DB " + f.db; item.querySelector(".meta").appendChild(t); }
     item.querySelector("a.ic").href = PLAY_BASE + f.id;
     const del = item.querySelector(".del");
     // 두 번 눌러야 삭제 (실수 방지)
